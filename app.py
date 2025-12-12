@@ -26,6 +26,23 @@ class DownloadManager:
         self.downloads = {}
         self.lock = threading.Lock()
     
+    def get_download_folder(self):
+        """Get the current download folder"""
+        return app.config['DOWNLOAD_FOLDER']
+    
+    def set_download_folder(self, folder_path):
+        """Set the download folder and ensure it exists"""
+        try:
+            # Normalize the path
+            folder_path = os.path.normpath(folder_path)
+            # Create directory if it doesn't exist
+            os.makedirs(folder_path, exist_ok=True)
+            # Update config
+            app.config['DOWNLOAD_FOLDER'] = folder_path
+            return True
+        except Exception as e:
+            return False
+    
     def add_download(self, url, download_id):
         """Add a new download"""
         with self.lock:
@@ -290,6 +307,42 @@ def remove_download(download_id):
 def download_file(filename):
     """Serve downloaded files"""
     return send_from_directory(app.config['DOWNLOAD_FOLDER'], filename)
+
+@app.route('/api/settings/download-path', methods=['GET'])
+def get_download_path():
+    """Get current download path"""
+    return jsonify({
+        'path': app.config['DOWNLOAD_FOLDER'],
+        'absolute_path': os.path.abspath(app.config['DOWNLOAD_FOLDER'])
+    })
+
+@app.route('/api/settings/download-path', methods=['POST'])
+def set_download_path():
+    """Set download path"""
+    data = request.json
+    path = data.get('path', '').strip()
+    
+    if not path:
+        return jsonify({'error': 'Path is required'}), 400
+    
+    # Validate path
+    try:
+        # Try to create the directory to validate the path
+        os.makedirs(path, exist_ok=True)
+        # Check if it's a directory
+        if not os.path.isdir(path):
+            return jsonify({'error': 'Path is not a valid directory'}), 400
+        
+        # Update the download folder
+        app.config['DOWNLOAD_FOLDER'] = os.path.normpath(path)
+        
+        return jsonify({
+            'message': 'Download path updated',
+            'path': app.config['DOWNLOAD_FOLDER'],
+            'absolute_path': os.path.abspath(app.config['DOWNLOAD_FOLDER'])
+        }), 200
+    except Exception as e:
+        return jsonify({'error': f'Invalid path: {str(e)}'}), 400
 
 if __name__ == '__main__':
     print("Starting Download Manager...")

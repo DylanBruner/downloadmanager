@@ -277,6 +277,63 @@
         .error-message.show {
             display: block;
         }
+
+        .settings-section {
+            padding: 20px 30px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #e9ecef;
+            display: none;
+        }
+
+        .settings-section.show {
+            display: block;
+        }
+
+        .settings-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .settings-header h3 {
+            color: #333;
+            margin: 0;
+        }
+
+        .settings-content {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .settings-content input {
+            flex: 1;
+            padding: 10px 15px;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            font-size: 14px;
+            font-family: inherit;
+        }
+
+        .settings-content input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .settings-toggle {
+            background: none;
+            border: none;
+            color: #667eea;
+            cursor: pointer;
+            font-size: 0.9em;
+            padding: 5px 10px;
+            margin-left: 10px;
+        }
+
+        .settings-toggle:hover {
+            text-decoration: underline;
+        }
     </style>
 </head>
 <body>
@@ -284,6 +341,19 @@
         <div class="header">
             <h1>📥 Download Manager</h1>
             <p>Manage your downloads with ease</p>
+            <button class="settings-toggle" onclick="toggleSettings()">⚙️ Settings</button>
+        </div>
+
+        <div class="settings-section" id="settingsSection">
+            <div class="settings-header">
+                <h3>Settings</h3>
+            </div>
+            <div class="settings-content">
+                <label for="downloadPathInput" style="font-weight: 600; color: #333;">Download Path:</label>
+                <input type="text" id="downloadPathInput" placeholder="Enter download folder path" />
+                <button class="btn btn-primary btn-small" onclick="saveDownloadPath()">Save</button>
+            </div>
+            <div class="error-message" id="settingsErrorMessage"></div>
         </div>
 
         <div class="add-download">
@@ -603,6 +673,81 @@
                 }
             }
         });
+
+        // Toggle settings section
+        function toggleSettings() {
+            const settingsSection = document.getElementById('settingsSection');
+            settingsSection.classList.toggle('show');
+            
+            if (settingsSection.classList.contains('show')) {
+                loadDownloadPath();
+            }
+        }
+
+        // Load current download path
+        async function loadDownloadPath() {
+            try {
+                const response = await fetch('/api/settings/download-path');
+                const data = await response.json();
+                document.getElementById('downloadPathInput').value = data.absolute_path || data.path;
+            } catch (error) {
+                console.error('Error loading download path:', error);
+            }
+        }
+
+        // Save download path
+        async function saveDownloadPath() {
+            const pathInput = document.getElementById('downloadPathInput');
+            const errorMessage = document.getElementById('settingsErrorMessage');
+            const path = pathInput.value.trim();
+
+            if (!path) {
+                showSettingsError('Please enter a download path');
+                return;
+            }
+
+            errorMessage.classList.remove('show');
+            pathInput.disabled = true;
+
+            try {
+                const response = await fetch('/api/settings/download-path', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ path })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    showSettingsError('Download path updated successfully!', 'success');
+                    pathInput.value = data.absolute_path || data.path;
+                } else {
+                    showSettingsError(data.error || 'Failed to update download path');
+                }
+            } catch (error) {
+                showSettingsError('Network error: ' + error.message);
+            } finally {
+                pathInput.disabled = false;
+            }
+        }
+
+        function showSettingsError(message, type = 'error') {
+            const errorMessage = document.getElementById('settingsErrorMessage');
+            errorMessage.textContent = message;
+            errorMessage.className = 'error-message show';
+            if (type === 'success') {
+                errorMessage.style.background = '#d4edda';
+                errorMessage.style.color = '#155724';
+            } else {
+                errorMessage.style.background = '#f8d7da';
+                errorMessage.style.color = '#dc3545';
+            }
+            setTimeout(() => {
+                errorMessage.classList.remove('show');
+            }, 5000);
+        }
 
         // Load downloads on page load
         loadDownloads();
